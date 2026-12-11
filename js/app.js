@@ -102,6 +102,14 @@
       </span>
     </a>`;
   }
+  /* Daily goal: a small, fixed number of problems a day, shown as a ring that fills. */
+  const DAILY_GOAL = 10;
+  function dailyGoal(st) {
+    const start = new Date().setHours(0, 0, 0, 0);
+    const n = st.activity.filter(a => a.t >= start).length, k = Math.min(n, DAILY_GOAL);
+    return `<p class="kh-goal${n >= DAILY_GOAL ? ' done' : ''}"><span class="kg-ring" style="--pr:${k / DAILY_GOAL}" aria-hidden="true"><b>${k}</b></span><span>${n >= DAILY_GOAL ? `Goal reached today! <b>${n}</b> problems` : `Today: <b>${k} of ${DAILY_GOAL}</b> problems`}</span></p>`;
+  }
+
   function home() {
     const st = S(), g = st.profile.grade, G = CM.grade(g), stats = gradeStats(g), K = CM.Kid;
     const last = st.lastMission && CM.mission(st.lastMission);
@@ -118,6 +126,7 @@
           <p class="kh-grade">${G.label}${G.proposed ? ' \u00b7 proposed pathway' : ''}</p>
           <h1>${greet}${st.profile.name ? `, <span>${esc(st.profile.name)}</span>` : ''}!</h1>
           <p class="kh-lead">${top ? 'Ready for today\u2019s math adventure?' : gm.length ? 'Every mission here is mastered. Try a challenge!' : `Missions for ${G.label} are on the way.`}</p>
+          ${dailyGoal(st)}
           ${top ? `<a class="kh-play" href="#mission-${top.id}"><span class="kh-play-i">${PLAY}</span><span>Play <b>${esc(top.title)}</b></span></a>` : ''}
         </div>
         <div class="kh-friends" aria-hidden="true">${K ? `<span class="kh-owl">${K.owl('happy')}</span><span class="kh-sheep">${K.art.sheep}</span><span class="kh-chick">${K.art.chick}</span>` : ''}</div>
@@ -156,6 +165,7 @@
       return `<li class="tr-step tr-${st} tr-${theme}${cur ? ' tr-cur' : ''}" style="--x:${TRAIL_X[i % TRAIL_X.length]}px;--y:${60 + i * TRAIL_ROW}px;--r:${(i % 2 ? 1 : -1) * 3}deg">
         <a class="tr-node" href="#mission-${m.id}" aria-label="${esc(m.title)}, ${statusLabel[st]}${cur ? ', play next' : ''}">
           ${cur ? '<span class="tr-go" aria-hidden="true">GO!</span>' : ''}
+          ${!p.mastered && got > 0 ? `<span class="tr-ring" style="--pr:${got / CM.rules.masteryRun}" aria-hidden="true"></span>` : ''}
           <span class="tr-face" aria-hidden="true">${p.mastered ? '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor"/></svg>' : i + 1}</span>
         </a>
         <span class="tr-label"><b>${esc(m.title)}</b><span class="tr-stars" aria-hidden="true">${Array.from({ length: CM.rules.masteryRun }, (_, k) => `<i class="${k < got ? 'on' : ''}"></i>`).join('')}</span></span>
