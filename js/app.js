@@ -9,6 +9,11 @@
   const S = () => CM.store.state;
 
   const view = $('#view');
+  // Calm mode: straight cards, no motion, softer page. Kept per browser, like the family store.
+  let calm = false;
+  try { calm = storage && storage.getItem('catholic-math-calm') === '1'; } catch (e) { }
+  const applyCalm = () => document.body.classList.toggle('calm', !!calm);
+  const CALM_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>';
   let route = { name: 'home' }, highlight = null, confirmReset = false;
   let form = null, formErr = '', confirmDel = null; // profile form state: null | { mode: 'add' | 'edit', id, color }
 
@@ -68,6 +73,7 @@
       <a class="brand" href="#home">${logo}<span>Catholic Math</span></a>
       <nav aria-label="Main">${nav.map(([k, l]) => `<a href="#${k}"${cur === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
       ${kid ? `<label class="gpick"><span>Grade</span><select id="gradeSel" aria-label="${esc(kid.name)}'s grade">${CM.GRADES.map(x => `<option value="${x.id}"${x.id === g ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
+      <button type="button" class="calm-btn" data-app="calm" aria-pressed="${calm}" title="Calm mode: no wobble, no motion">${CALM_ICO}<span>Calm</span></button>
       <a class="who-chip" href="#profiles" title="Switch learner">${avatar(kid, 'sm')}<span class="wc-name">${esc(kid.name)}</span><span class="wc-switch">Switch</span></a>` : `<a class="who-chip" href="#profiles"><span class="wc-name">Choose a learner</span></a>`}
     </div>`;
   }
@@ -283,6 +289,8 @@
     const g = route.name === 'mission' && CM.mission(route.id) ? CM.mission(route.id).grade : route.name === 'path' ? route.grade : S().profile.grade;
     document.body.dataset.band = band(g);
     document.body.dataset.route = route.name;
+    document.body.classList.toggle('pop', ['home', 'path', 'mission', 'lab', 'labtool', 'challenges', 'challenge', 'profiles'].includes(route.name));
+    applyCalm();
     document.body.classList.toggle('immersive', route.name === 'mission' && !!(CM.mission(route.id) || {}).stage);
     view.className = 'view v-' + route.name;
     if (route.name === 'home') view.innerHTML = home();
@@ -304,7 +312,8 @@
     const el = ev.target.closest('[data-app]');
     if (!el) return;
     const a = el.dataset.app, id = el.dataset.id;
-    if (a === 'pd-focus') CM.Parents.focus = id;
+    if (a === 'calm') { calm = !calm; try { storage && storage.setItem('catholic-math-calm', calm ? '1' : '0'); } catch (e) { } applyCalm(); el.setAttribute('aria-pressed', String(calm)); return; }
+        if (a === 'pd-focus') CM.Parents.focus = id;
     else if (a === 'reset') confirmReset = true;
     else if (a === 'reset-no') confirmReset = false;
     else if (a === 'reset-yes') { CM.store.resetChild(id); confirmReset = false; }

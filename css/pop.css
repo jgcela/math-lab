@@ -29,7 +29,7 @@ body[data-route] .av{box-shadow:0 0 0 2px var(--p-ink,transparent)}
 /* ---------- shared pop pieces ---------- */
 body:is([data-route="lab"],[data-route="challenges"],[data-route="profiles"]) .tilecard,
 body[data-route="profiles"] .panel,body[data-route="profiles"] .kid{background:#fff;border:var(--p-line);border-radius:22px;box-shadow:var(--p-sh);color:var(--p-ink)}
-body:is([data-route="lab"],[data-route="challenges"]) .tilecard{transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .18s}
+body:is([data-route="lab"],[data-route="challenges"]) .tilecard{cursor:pointer;transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .18s}
 body:is([data-route="lab"],[data-route="challenges"]) .tilecard:nth-child(3n+1){background:#fff1c2;transform:rotate(-1.2deg)}
 body:is([data-route="lab"],[data-route="challenges"]) .tilecard:nth-child(3n+2){background:#dcf7ff;transform:rotate(1deg)}
 body:is([data-route="lab"],[data-route="challenges"]) .tilecard:nth-child(3n){background:#ffe1ee;transform:rotate(-.6deg)}
@@ -218,3 +218,51 @@ body[data-route="path"] .gtabs a[aria-selected="true"]{background:var(--p-tomato
   .pop-deco i,.tr-cur .tr-node,.tr-cur .tr-node::before{animation:none}
   .kc,.kd,.tr-node,.st-done,.kh-play,.tilecard,.stage .tile{transition:none}
 }
+
+/* ---------- lab tools, challenges and generic mission parts (body.pop marks every kid route) ---------- */
+body.pop .view>h1{font-size:clamp(2.2rem,5vw,3rem)}
+body.pop .eyebrow a{text-decoration:none}
+body.pop .card{border:4px solid var(--p-ink);border-radius:26px;box-shadow:8px 8px 0 var(--p-ink);background:#fff}
+body.pop .btn{border:3px solid var(--p-ink);border-radius:16px;box-shadow:4px 4px 0 var(--p-ink);background:#fff;color:var(--p-ink);font-family:var(--display);font-weight:800;transition:transform .15s cubic-bezier(.3,1.6,.5,1),box-shadow .15s}
+body.pop .btn:hover:not(:disabled){transform:translate(-1px,-2px)}
+body.pop .btn:active:not(:disabled){transform:translate(3px,3px);box-shadow:1px 1px 0 var(--p-ink)}
+body.pop .btn-primary{background:var(--p-grape);color:#fff}
+body.pop .btn-say{background:#dcf4ff}
+body.pop .choice,body.pop .segbtn,body.pop .ms-cell,body.pop .ans,body.pop .stepper button{border:3px solid var(--p-ink);box-shadow:0 5px 0 var(--p-ink);border-radius:18px;background:#fff;color:var(--p-ink);font-family:var(--display);font-weight:800;transition:transform .15s cubic-bezier(.3,1.6,.5,1)}
+body.pop .ans{box-shadow:inset 0 -4px 0 rgba(29,21,48,.12)}
+body.pop .choice:hover:not(:disabled),body.pop .segbtn:hover,body.pop .ms-cell:hover{transform:translateY(-3px) rotate(-1.5deg)}
+body.pop .choice.picked,body.pop .segbtn.picked,body.pop .ms-cell.sel{background:var(--p-sun);border-color:var(--p-ink);box-shadow:0 2px 0 var(--p-ink);transform:translateY(3px)}
+body.pop .ms-cell.target{background:#ffe1ee}
+body.pop .bar{background:var(--p-ink);border-radius:14px;padding:4px;gap:4px}
+body.pop .seg{border-radius:9px;background:#fff8e6}
+body.pop .tutor{border:3px solid var(--p-ink);border-radius:18px;box-shadow:4px 4px 0 var(--p-ink);background:#fff1c2}
+body.pop .tutor.good{background:#dcfbe9}
+body.pop .tutor.info{background:#dcf4ff}
+body.pop .info{border:3px dashed var(--p-ink);border-radius:18px;color:var(--p-ink);background:#fff8e6}
+body.pop .stage .tiles .tile,body.pop .tiles .tile{border:3px solid var(--p-ink);box-shadow:0 5px 0 var(--p-ink);border-radius:16px;font-family:var(--display);font-weight:800}
+body.pop .mtitle{font-weight:800}
+body[data-route="profiles"] .kid{transition:transform .18s cubic-bezier(.3,1.6,.5,1),box-shadow .18s}
+body[data-route="profiles"] .kid:nth-child(odd){transform:rotate(-1.5deg)}
+body[data-route="profiles"] .kid:nth-child(even){transform:rotate(1.2deg)}
+body[data-route="profiles"] .kid:hover{transform:rotate(0) translate(-2px,-2px);box-shadow:var(--p-sh-lg)}
+body[data-route="profiles"] .av-lg{border:4px solid var(--p-ink);box-shadow:4px 4px 0 var(--p-ink);font-weight:800;font-family:var(--display)}
+body[data-route="profiles"] .kid-name{font:800 1.4rem var(--display)}
+body[data-route="profiles"] .av-plus{background:var(--p-sun);border-style:dashed}
+
+/* calm-mode switch in the top bar (hidden on the parent pages, which are already calm) */
+.calm-btn{display:none}
+body.pop .calm-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border:3px solid var(--p-ink);border-radius:14px;background:#fff;color:var(--p-ink);font:800 .95rem var(--display);box-shadow:3px 3px 0 var(--p-ink);cursor:pointer}
+body.pop .calm-btn svg{width:18px;height:18px}
+body.pop .calm-btn[aria-pressed="true"]{background:#dcd3ff}
+
+/* ---------- calm mode: same colors and outlines, nothing tilts or moves, quieter page ---------- */
+body.calm.pop{background-image:none;background-color:#fbf6ec}
+body.calm.pop *,body.calm.pop *::before,body.calm.pop *::after{animation:none!important;transition:none!important}
+body.calm.pop :is(.kc,.kd,.tilecard,.kid,.kh-rose,.kh-grade,.kc-why,.tr-node,.tr-count,.tr-go,.topin nav a,.gtabs a,.tr-end,.kh-hero h1 span,.choice,.tile,.btn,.st-done,.kh-play):is(*,:hover){transform:none!important;rotate:none!important}
+body.calm.pop .pop-deco{display:none}
+body.calm.pop .tr-cur .tr-node::before{border-style:solid}
+body.calm .kh-owl svg,body.calm .kh-chick svg{animation:none}
+body.pop .hidden-bars{border:3px dashed var(--p-ink);border-radius:18px;background:#fff8e6;color:var(--p-ink)}
+/* keep the top bar on one line on tablets */
+body.pop .gpick>span{display:none}
+@media (max-width:1240px){body.pop .calm-btn span,body.pop .wc-switch{display:none}body.pop .calm-btn{padding:0;width:44px;justify-content:center}}
