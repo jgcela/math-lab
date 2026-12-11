@@ -30,7 +30,7 @@ The read-aloud plays clips recorded ahead of time with **Kokoro-82M** (Apache-2.
 
 - A sentence recorded whole is played whole. Otherwise it is cut at its numbers ("You have | 12 | ones.") and played from pieces; numbers 0–99 and the hundreds are recorded once, so random grade 2 problems need no new recordings.
 - If any sentence of a message has no clips, the whole message is read by the device's built-in voice, which now prefers Natural/Premium/Enhanced voices. The browser console logs `[voice] no clips for: …` for those.
-- Add `?voice=device` to the address to hear the built-in voice instead, to compare.
+- To compare, add `?voice=device` to the address, or open `#voice-device` once (remembered in this browser; `#voice-natural` switches back).
 
 After changing any text a child hears, record the new clips (only new sentences are recorded; the rest come from a cache):
 

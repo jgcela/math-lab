@@ -104,8 +104,17 @@
     return null;
   };
   N.has = key => !!N.find(key);
-  /* ?voice=device in the address forces the built-in voice, to compare. */
-  N.wanted = () => !(g.location && /[?&]voice=device\b/.test(g.location.search + g.location.hash));
+  /* To compare: ?voice=device, or opening #voice-device once (#voice-natural switches back), uses the built-in voice. */
+  const PREF = 'catholic-math-voice';
+  const pref = () => { try { return g.localStorage && g.localStorage.getItem(PREF); } catch (e) { return null; } };
+  N.wanted = () => !(g.location && /[?&]voice=device\b/.test(g.location.search)) && pref() !== 'device';
+  function voiceRoute() {
+    const m = g.location && /^#voice-(device|natural)$/.exec(g.location.hash);
+    if (!m) return;
+    try { g.localStorage.setItem(PREF, m[1]); } catch (e) { }
+    g.location.replace('#');
+  }
+  if (g.addEventListener) { voiceRoute(); g.addEventListener('hashchange', voiceRoute); }
   N.supported = () => !!(AC && N.manifest() && typeof fetch === 'function' && N.wanted());
   function context() {
     // The clips are 24 kHz; a context at that rate decodes them at half the memory. Not every browser allows it.
