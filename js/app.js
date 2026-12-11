@@ -107,7 +107,7 @@
     const nearest = gm.length ? null : CM.GRADES.map(x => x.id).filter(x => CM.MISSIONS.some(m => m.grade === x)).sort((a, b) => Math.abs(CM.GRADES.findIndex(x => x.id === a) - CM.GRADES.findIndex(x => x.id === g)) - Math.abs(CM.GRADES.findIndex(x => x.id === b) - CM.GRADES.findIndex(x => x.id === g)))[0];
     const done = gm.filter(m => (CM.store.peek(m.id) || {}).mastered).length;
     const top = cards[0] && CM.mission(cards[0].id);
-    return `<section class="kh-hero">
+    return `<section class="kh-hero"><span class="pop-deco" aria-hidden="true"><i>+</i><i>7</i><i>=</i><i>3</i><i>\u2212</i></span>
         <div class="kh-hi">
           <p class="kh-grade">${G.label}${G.proposed ? ' \u00b7 proposed pathway' : ''}</p>
           <h1>${greet}${st.profile.name ? `, <span>${esc(st.profile.name)}</span>` : ''}!</h1>
@@ -132,14 +132,47 @@
       </section>`;
   }
 
+  /* Kid trail: the grade's missions as a winding road of big stickers. The full standards list sits below for grown-ups. */
+  const TRAIL_X = [0, 96, 0, -96], TRAIL_ROW = 190;
+  function trail(G) {
+    const ms = CM.MISSIONS.filter(m => m.grade === G.id);
+    if (!ms.length) return `<section class="trail trail-empty"><span class="te-owl" aria-hidden="true">${CM.Kid ? CM.Kid.owl('think') : ''}</span><p><b>Missions for ${esc(G.label)} are on the way.</b> Pick another grade above to play now.</p></section>`;
+    const next = ms.find(m => !(CM.store.peek(m.id) || {}).mastered && CM.status(m.id) !== 'locked') || ms.find(m => !(CM.store.peek(m.id) || {}).mastered);
+    const pts = ms.map((m, i) => [TRAIL_X[i % TRAIL_X.length], 60 + i * TRAIL_ROW]);
+    const endY = 60 + ms.length * TRAIL_ROW;
+    pts.push([TRAIL_X[ms.length % TRAIL_X.length] * .5, endY]);
+    const d = pts.map(([x, y], i) => i ? `C ${pts[i - 1][0]} ${pts[i - 1][1] + TRAIL_ROW * .55}, ${x} ${y - TRAIL_ROW * .55}, ${x} ${y}` : `M ${x} ${y}`).join(' ');
+    const done = ms.filter(m => (CM.store.peek(m.id) || {}).mastered).length;
+    const steps = ms.map((m, i) => {
+      const st = CM.status(m.id), p = CM.store.peek(m.id) || { streak: 0 };
+      const got = p.mastered ? CM.rules.masteryRun : Math.min(p.streak || 0, CM.rules.masteryRun);
+      const theme = (m.stage && m.stage.theme) || 'meadow', cur = next && next.id === m.id;
+      return `<li class="tr-step tr-${st} tr-${theme}${cur ? ' tr-cur' : ''}" style="--x:${TRAIL_X[i % TRAIL_X.length]}px;--y:${60 + i * TRAIL_ROW}px;--r:${(i % 2 ? 1 : -1) * 3}deg">
+        <a class="tr-node" href="#mission-${m.id}" aria-label="${esc(m.title)}, ${statusLabel[st]}${cur ? ', play next' : ''}">
+          ${cur ? '<span class="tr-go" aria-hidden="true">GO!</span>' : ''}
+          <span class="tr-face" aria-hidden="true">${p.mastered ? '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor"/></svg>' : i + 1}</span>
+        </a>
+        <span class="tr-label"><b>${esc(m.title)}</b><span class="tr-stars" aria-hidden="true">${Array.from({ length: CM.rules.masteryRun }, (_, k) => `<i class="${k < got ? 'on' : ''}"></i>`).join('')}</span></span>
+      </li>`;
+    }).join('');
+    return `<section class="trail" aria-labelledby="h-trail">
+      <div class="tr-head"><h2 id="h-trail">Your trail</h2><p class="tr-count"><b>${done}</b> of ${ms.length} mastered</p></div>
+      <div class="tr-map" style="height:${endY + 70}px">
+        <svg class="tr-road" width="600" height="${endY + 70}" viewBox="-300 0 600 ${endY + 70}" aria-hidden="true"><path d="${d}" class="tr-road-base"/><path d="${d}" class="tr-road-dash"/></svg>
+        <ol class="tr-list">${steps}</ol>
+        <span class="tr-end" style="--x:${TRAIL_X[ms.length % TRAIL_X.length] * .5}px;--y:${endY}px" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 10h24v10a12 12 0 0 1-24 0z" fill="#ffd23f" stroke="#1d1530" stroke-width="4" stroke-linejoin="round"/><path d="M20 14h-8a8 8 0 0 0 9 10M44 14h8a8 8 0 0 1-9 10" fill="none" stroke="#1d1530" stroke-width="4" stroke-linecap="round"/><path d="M32 32v10M22 54h20l-3-12H25z" fill="#ffd23f" stroke="#1d1530" stroke-width="4" stroke-linejoin="round"/></svg></span>
+      </div>
+    </section>`;
+  }
+
   function pathView() {
     const g = route.grade, G = CM.grade(g) || CM.grade('3');
     const tabs = `<div class="gtabs" role="tablist" aria-label="Grade">${CM.GRADES.map(x => `<a role="tab" href="#path-${x.id}" aria-selected="${x.id === G.id}">${x.short}</a>`).join('')}</div>`;
     const disp = CM.dispositions(G.id);
     const domains = CM.path(G.id);
     const stats = gradeStats(G.id);
-    let html = `<p class="eyebrow">My Learning Path</p><h1>${G.label}</h1>${tabs}
-      <p class="level">${stats.total} skills \u00b7 ${stats.withMissions} with missions \u00b7 ${stats.mastered} mastered</p>`;
+    let html = `<p class="eyebrow">My Learning Path</p><h1>${G.label}</h1>${tabs}${trail(G)}
+      <details class="grown"${highlight ? ' open' : ''}><summary><span class="gr-t">For grown-ups: every ${esc(G.label)} skill</span><span class="gr-s">${stats.total} skills \u00b7 ${stats.withMissions} with missions \u00b7 ${stats.mastered} mastered</span></summary>`;
     if (G.proposed) html += `<div class="note"><p><b>About 8th grade.</b> The 2018 document has no 8th Grade standards section. This path combines two sources:</p><ul><li><b>Official:</b> ${esc(CM.GRADE8.officialNote)}</li><li><b>Proposed:</b> ${esc(CM.GRADE8.proposedNote)}</li></ul></div>`;
     html += `<details class="disp"><summary>Catholic Dispositions for ${G.proposed ? 'this pathway (from Algebra I)' : G.label}</summary><ul>${disp.map(d => `<li>${esc(d)}</li>`).join('')}</ul><p class="muted">Quoted from the 2018 Math Standards${G.proposed ? ', Algebra I, page 30' : ''}.</p></details>`;
     domains.forEach(d => {
@@ -161,7 +194,7 @@
       });
       html += '</section>';
     });
-    html += `<p class="muted small">Source: Archdiocese of Denver Catholic Schools, 2018 Math Standards. Skill IDs follow the document's structure: grade, strand, section, objective number.</p>`;
+    html += `<p class="muted small">Source: Archdiocese of Denver Catholic Schools, 2018 Math Standards. Skill IDs follow the document's structure: grade, strand, section, objective number.</p></details>`;
     return html;
   }
 
