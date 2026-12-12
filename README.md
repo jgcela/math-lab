@@ -28,7 +28,7 @@ tests/run-tests.js    Node tests (`node tests/run-tests.js`).
 
 The read-aloud plays clips recorded ahead of time with **Kokoro-82M** (Apache-2.0, voice `af_heart`, American English), run locally with `kokoro-onnx`. The app never calls a speech service and holds no API keys.
 
-- A sentence recorded whole is played whole. Otherwise it is cut at its numbers ("You have | 12 | ones.") and played from pieces; numbers 0–99 and the hundreds are recorded once, so random grade 2 problems need no new recordings.
+- Every sentence is recorded whole, numbers included. Grade 2 missions draw from a fixed set of 30 problems per level (the same on every device), and each problem has its own small bank, loaded when it opens. Numbers 0–99 and the hundreds are also recorded alone, so a message the banks miss can still be played from pieces cut at its numbers.
 - If any sentence of a message has no clips, the whole message is read by the device's built-in voice, which now prefers Natural/Premium/Enhanced voices. The browser console logs `[voice] no clips for: …` for those.
 - To compare, add `?voice=device` to the address, or open `#voice-device` once (remembered in this browser; `#voice-natural` switches back).
 

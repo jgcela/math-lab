@@ -33,7 +33,7 @@
 
 
   /* ---------- random problems ----------
-   * Each grade 2 mission draws a new problem for its level, so answers can't be remembered.
+   * Each grade 2 mission draws a problem for its level from a fixed set of 30, never the same answer twice in a row.
    * Every level keeps one rule (no trade / make a ten / two-digit trade / three digits), checked in the tests.
    * The fixed items in curriculum.js stay as examples of each level and as test cases. */
   const R = (rng, a, b) => a + Math.floor(rng() * (b - a + 1));
@@ -75,17 +75,30 @@
     }
   };
   CM.G2_GEN = { blockAdd: 'add', colAdd: 'add', blockSub: 'sub', colSub: 'sub' };
+  /* A fixed set of problems per mission type and level, the same on every device, so that every sentence
+   * a child hears, numbers included, can be recorded whole ahead of time (audio/). Drawn once with a seeded
+   * generator from the level's rules; CM.G2_POOL_SIZE problems per level, all with different answers. */
+  CM.G2_POOL_SIZE = 30;
+  const POOL = {};
+  CM.g2Pool = function (type, tier) {
+    const key = type + ':' + tier;
+    if (POOL[key]) return POOL[key];
+    const op = CM.G2_GEN[type], set = RULES[op][type] || RULES[op], makers = set[tier] || set[3];
+    let seed = 1000 + tier * 97 + type.length * 13; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const out = [], answers = new Set();
+    for (let n = 0; n < 20000 && out.length < CM.G2_POOL_SIZE; n++) {
+      const [x, y] = makers[R(rng, 0, makers.length - 1)](rng);
+      const ans = op === 'add' ? x + y : x - y;
+      if (!CM.G2_OK[op](tier, x, y) || answers.has(ans)) continue;
+      answers.add(ans); out.push({ tier, x, y });
+    }
+    return (POOL[key] = out);
+  };
   CM.genItem = function (mission, tier, prev, rng) {
     rng = rng || Math.random;
-    const op = CM.G2_GEN[mission.type], set = RULES[op][mission.type] || RULES[op];
-    const makers = set[tier] || set[3];
-    for (let n = 0; n < 500; n++) {
-      const [x, y] = makers[R(rng, 0, makers.length - 1)](rng);
-      if (!CM.G2_OK[op](tier, x, y)) continue;
-      if (prev && ((prev.x === x && prev.y === y) || (op === 'add' ? prev.x + prev.y === x + y : prev.x - prev.y === x - y))) continue;
-      return { tier, x, y };
-    }
-    return mission.items.find(i => i.tier === tier) || mission.items[0];
+    const op = CM.G2_GEN[mission.type];
+    const pool = CM.g2Pool(mission.type, tier).filter(it => !(prev && ((prev.x === it.x && prev.y === it.y) || (op === 'add' ? prev.x + prev.y === it.x + it.y : prev.x - prev.y === it.x - it.y))));
+    return pool.length ? pool[R(rng, 0, pool.length - 1)] : (mission.items.find(i => i.tier === tier) || mission.items[0]);
   };
 
   /* ---------- blocks: one mat of hundreds, tens, and ones ---------- */

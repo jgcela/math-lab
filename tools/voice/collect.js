@@ -28,26 +28,44 @@ const addText = (bucket, text, whole) => {
   }
 };
 
-let seed = 11; const rng = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-CM.MISSIONS.forEach(m => {
-  const b = out.missions[m.id] = { sentences: new Set(), frags: new Set() };
+/* What a child can hear on one problem: instruction, nudges, hint 1 after each kind of mistake, hint 2,
+ * the same before and after the trades or regroupings, the worked solution and its explanation. */
+// Every mistake tag the mission types use (r.err), read from their source.
+const ERRS = [null, ...new Set(files.filter(f => f.startsWith('js/types/')).flatMap(f => (fs.readFileSync(path.join(root, f), 'utf8').match(/(?:err: |r\.err === )'([a-z]+)'/g) || []).map(x => x.match(/'([a-z]+)'/)[1])))];
+function problemTexts(m, item, add) {
   const T = CM.TYPES[m.type];
-  const items = m.items.slice();
-  if (m.random) [1, 2, 3, 4].forEach(t => { for (let n = 0; n < 400; n++) items.push(CM.genItem(m, t, null, rng)); });
-  items.forEach(item => {
-    const whole = !m.random;
-    const r = { mission: m, item, tier: item.tier, attempts: 0, hint: 0, solved: false };
-    T.init(r);
-    addText(b, S.prompt(T.view(r)), whole);
+  const fresh = () => { const r = { mission: m, item, tier: item.tier, attempts: 0, hint: 0, solved: false }; T.init(r); return r; };
+  const states = [fresh()];
+  const mid = fresh(); T.show(mid); mid.answer = ''; ['d0', 'd1', 'd2', 'd3'].forEach(k => { mid[k] = ''; }); states.push(mid);
+  const r0 = fresh();
+  add(S.prompt(T.view(r0)));
+  states.forEach(r => {
+    add(S.prompt(T.view(r)));
     const res = T.check(r) || {};
-    if (res.nudge) addText(b, res.nudge, whole);
-    if (res.err) r.err = res.err;
-    [1, 2].forEach(lv => { const h = T.hint(r, lv); addText(b, lv === 1 ? 'Not yet. ' + h : h, whole); });
-    T.show(r);
-    const done = T.check(r) || {};
-    if (done.note) addText(b, done.note, whole);
-    addText(b, T.explain(r), whole);
+    if (res.nudge) add(res.nudge);
+    ERRS.forEach(e => { r.err = e; try { add('Not yet. ' + T.hint(r, 1)); } catch (x) { } });
+    r.err = res.err || null;
+    add(T.hint(r, 2));
   });
+  const done = fresh(); T.show(done);
+  const res = T.check(done) || {};
+  if (res.note) add(res.note);
+  add(T.explain(done));
+}
+
+CM.MISSIONS.forEach(m => {
+  const b = out.missions[m.id] = { sentences: new Set(), frags: new Set(), problems: {} };
+  if (m.random) {
+    // Each problem of the fixed set gets its own small bank of whole sentences.
+    [1, 2, 3, 4].forEach(t => CM.g2Pool(m.type, t).forEach(item => {
+      const pb = b.problems[item.x + '-' + item.y] = { sentences: new Set(), frags: new Set() };
+      problemTexts(m, item, text => addText(pb, text, true));
+    }));
+    // Pieces too, for the fixed examples and any message the problem banks miss.
+    m.items.forEach(item => problemTexts(m, item, text => addText(b, text, false)));
+    return;
+  }
+  m.items.forEach(item => problemTexts(m, item, text => addText(b, text, true)));
 });
 
 /* Templates: quoted and backtick strings that read like sentences. A type file's strings go to the missions
@@ -58,9 +76,10 @@ function harvest(text, bucket) {
   while ((mm = re.exec(text))) {
     let s = mm[2];
     if (/<|=>|data-|class=|\.js|^[a-z#\[]/.test(s) || !/ /.test(s) || !/[.?!]$/.test(s.trim())) continue;
+    const fixed = !/\$\{/.test(s);   // no interpolation: the sentence is always said exactly like this
     s = s.replace(/\$\{[^}]*\}/g, '7').replace(/\\u2019/g, '\u2019').replace(/\\u2014/g, '\u2014').replace(/\\'/g, "'");
     if (/[${}]|''/.test(s)) continue;
-    addText(bucket, s, false);
+    addText(bucket, s, fixed);
   }
 }
 harvest(fs.readFileSync(path.join(root, 'js/engine.js'), 'utf8'), out.common);
@@ -69,8 +88,13 @@ CM.MISSIONS.forEach(m => { const f = typeOf[m.type]; if (f) harvest(fs.readFileS
 const ONE = ['one', 'ten', 'hundred'], NAMES = ['ones', 'tens', 'hundreds'];
 [1, 2].forEach(i => addText(out.missions['g2-sub-column'], `1 ${ONE[i]} became 10 ${NAMES[i - 1]}.`, true));
 [1, 2].forEach(i => addText(out.missions['g3-sub-regroup'], `1 ${ONE[i]} became 10 ${NAMES[i - 1]}.`, true));
+CM.MISSIONS.filter(m => m.type === 'tenframe').forEach(m => { for (let n = 0; n <= 20; n++) addText(out.missions[m.id], `You have ${n}.`, true); });
 ['flowers', 'vegetables'].forEach(n => addText(out.missions['g5-garden'], `That plot already has ${n}.`, true));
 
-const json = { missions: {}, common: { sentences: [...out.common.sentences].sort(), frags: [...out.common.frags].sort() } };
-for (const [id, b] of Object.entries(out.missions)) json.missions[id] = { sentences: [...b.sentences].sort(), frags: [...b.frags].sort() };
+const set = b => ({ sentences: [...b.sentences].sort(), frags: [...b.frags].sort() });
+const json = { missions: {}, common: set(out.common) };
+for (const [id, b] of Object.entries(out.missions)) {
+  json.missions[id] = set(b);
+  if (b.problems) { json.missions[id].problems = {}; for (const [k, pb] of Object.entries(b.problems)) json.missions[id].problems[k] = set(pb); }
+}
 process.stdout.write(JSON.stringify(json, null, 1));

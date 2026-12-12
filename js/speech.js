@@ -24,7 +24,7 @@
     });
     s = s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"');
     s = s.replace(/(\d)\s*\u2013\s*(\d)/g, '$1 to $2');
-    s = s.replace(/\s*\u2212\s*/g, ' minus ').replace(/\s*\u00d7\s*/g, ' times ').replace(/\s*\u00f7\s*/g, ' divided by ').replace(/\s+=\s+/g, ' equals ').replace(/(\d)\s*\+\s*(\d)/g, '$1 plus $2');
+    s = s.replace(/\s*\u2212\s*/g, ' minus ').replace(/\s*\u00d7\s*/g, ' times ').replace(/\s*\u00f7\s*/g, ' divided by ').replace(/\s+=\s+/g, ' equals ').replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ');
     s = s.replace(/[\u2013\u2014]/g, ', ').replace(/\u2192/g, ' ');
     s = s.replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').replace(/([.!?])(\s*[.])+/g, '$1').replace(/^[\s.,]+/, '').trim();
     return s;
@@ -80,6 +80,7 @@
       if (has('s:' + sen)) { keys.push('s:' + sen); continue; }
       const p = S.pieces(sen);
       if (!p || !p.length || !p.every(has)) return null;
+      if (S.natural && S.natural.stitched && p.length > 1) S.natural.stitched.push(sen);
       keys.push(...p);
     }
     return keys.length ? keys : null;
@@ -92,15 +93,14 @@
    * and no service is called. */
   const N = S.natural = {};
   const AC = g.AudioContext || g.webkitAudioContext || null;
-  let ctx = null, playing = [], token = 0, current = null;
+  let ctx = null, playing = [], token = 0, current = null, problem = null;
   const banks = {};               // bank \u2192 Promise<AudioBuffer>
   N.manifest = () => CM.VOICE || null;
-  /* Where a clip is: the common bank first, then the open mission's bank. */
+  /* Where a clip is: the common bank, the open mission's bank, then the open problem's bank (grade 2). */
   N.find = function (key) {
     const m = N.manifest();
     if (!m) return null;
-    if (m.banks.common && m.banks.common[key]) return ['common', ...m.banks.common[key]];
-    if (current && m.banks[current] && m.banks[current][key]) return [current, ...m.banks[current][key]];
+    for (const b of ['common', current, problem]) if (b && m.banks[b] && m.banks[b][key]) return [b, ...m.banks[b][key]];
     return null;
   };
   N.has = key => !!N.find(key);
@@ -130,14 +130,19 @@
     }
     return banks[name];
   }
-  /* Starts loading the banks a mission will use, so the first sentence plays without a wait. */
-  N.preload = function (missionId) {
+  /* Starts loading the banks a problem will use, so the first sentence plays without a wait.
+   * Grade 2 problems come from fixed sets; each has a bank '<mission>.<x>-<y>' with its own sentences. */
+  N.preload = function (missionId, item) {
+    const m = N.manifest();
     current = missionId;
-    // Decoded audio is large: keep only the common bank and this mission's.
-    Object.keys(banks).forEach(b => { if (b !== 'common' && b !== missionId) delete banks[b]; });
+    problem = m && item && item.x != null && m.banks[`${missionId}.${item.x}-${item.y}`] ? `${missionId}.${item.x}-${item.y}` : null;
+    // Decoded audio is large: keep only the banks in use.
+    Object.keys(banks).forEach(b => { if (b !== 'common' && b !== current && b !== problem) delete banks[b]; });
     if (!N.supported() || !context()) return;
-    ['common', missionId].forEach(b => { if (N.manifest().banks[b]) bank(b); });
+    ['common', current, problem].forEach(b => { if (b && m.banks[b]) bank(b); });
   };
+  /* Sentences that had to be played from pieces since the page opened (to find what is still stitched). */
+  N.stitched = [];
   N.stop = function () { token++; playing.forEach(src => { try { src.stop(); } catch (e) { } }); playing = []; };
   /* Plays the keys back to back. Resolves false if a bank can't load (then the built-in voice speaks). */
   N.play = function (keys) {

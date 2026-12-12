@@ -7,7 +7,7 @@ Voice: Kokoro-82M (Apache-2.0), voice af_heart, American English, run locally wi
 Model files: https://github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0).
 Clips are cached by text in --cache, so a re-run only records new sentences.
 Output: audio/<bank>.mp3 (clips separated by silence) and audio/manifest.js (CM.VOICE).
-A bank is 'common' (numbers and engine messages) or one mission id. A clip used by several missions
+A bank is 'common' (numbers and engine messages), one mission id, or one grade 2 problem. A clip used by several missions
 is copied into each of their banks so a mission only ever loads two files."""
 import argparse, hashlib, json, os, subprocess, sys
 import numpy as np, soundfile as sf
@@ -29,6 +29,17 @@ banks = {'common': ['n:' + n for n in NUMBERS] + ['s:' + x for x in d['common'][
 for mid, b in d['missions'].items():
     keys = ['s:' + x for x in b['sentences']] + ['f:' + x for x in b['frags']]
     banks[mid] = [k for k in dict.fromkeys(keys) if k not in set(banks['common'])]
+# Grade 2 fixed problem sets: one small bank per problem ('<mission>.<x>-<y>'), loaded when that problem opens.
+# A sentence said on several problems of a mission goes to the mission's bank instead.
+from collections import Counter
+for mid, b in d['missions'].items():
+    probs = b.get('problems') or {}
+    if not probs: continue
+    used = Counter(s for p in probs.values() for s in set(p['sentences']))
+    shared = [k for k in ('s:' + s for s, c in used.items() if c > 1) if k not in set(banks['common'])]
+    banks[mid] = banks[mid] + shared
+    for pk, p in probs.items():
+        banks[f'{mid}.{pk}'] = ['s:' + s for s in p['sentences'] if used[s] == 1]
 for k in banks: banks[k] = list(dict.fromkeys(banks[k]))
 
 def spoken(key):
@@ -82,7 +93,7 @@ for name, keys in banks.items():
     wav = os.path.join(a.cache, f'bank-{name}.wav')
     sf.write(wav, np.concatenate(parts), RATE, subtype='PCM_16')
     mp3 = os.path.join(a.out, f'{name}.mp3')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', '40k', mp3], check=True)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', wav, '-ac', '1', '-ar', str(RATE), '-c:a', 'libmp3lame', '-b:a', '32k', mp3], check=True)
     manifest['banks'][name] = clips
     print(f'{name}: {len(keys)} clips, {pos / RATE:.0f} s, {os.path.getsize(mp3) // 1024} KB', file=sys.stderr)
 with open(os.path.join(a.out, 'manifest.js'), 'w') as f:

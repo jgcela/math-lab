@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const ctx = { window: {}, console };
 ctx.global = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['data/standards.js', 'data/scope.js', 'data/curriculum.js', 'js/core.js', 'js/speech.js', 'js/stage.js', 'js/kid.js', 'js/types/shared.js', 'js/types/fractions.js', 'js/types/arith.js', 'js/types/grade2.js', 'js/types/tenframe.js', 'js/types/visual.js', 'js/types/garden.js', 'js/types/balance.js', 'js/parents.js'])
+for (const f of ['data/standards.js', 'data/scope.js', 'data/curriculum.js', 'audio/manifest.js', 'js/core.js', 'js/speech.js', 'js/stage.js', 'js/kid.js', 'js/types/shared.js', 'js/types/fractions.js', 'js/types/arith.js', 'js/types/grade2.js', 'js/types/tenframe.js', 'js/types/visual.js', 'js/types/garden.js', 'js/types/balance.js', 'js/parents.js'])
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const CM = ctx.CM;
 CM.store.load(null);
@@ -49,6 +49,12 @@ CM.MISSIONS.forEach(m => m.items.forEach((item, k) => {
   [1, 2].forEach(lv => ok(typeof T.hint(r, lv) === 'string', `${m.id}#${k} hint ${lv}`));
 }));
 
+/* Grade 2 fixed sets: every problem has its own recorded bank, so nothing it says is stitched from pieces. */
+(() => {
+  if (!ctx.CM.VOICE) return;
+  CM.MISSIONS.filter(m => m.random).forEach(m => [1, 2, 3, 4].forEach(t => CM.g2Pool(m.type, t).forEach(it => ok(CM.VOICE.banks[`${m.id}.${it.x}-${it.y}`], `${m.id} ${it.x},${it.y} has recorded audio`))));
+})();
+
 /* Natural voice: sentences are cut at their numbers; numbers up to 999 come from clips 0\u201399 and the hundreds. */
 (() => {
   const S = CM.Speech;
@@ -89,7 +95,7 @@ ok(run('addRegroup', { x: 47, y: 25 }, r => r.answer = '62').err === 'nocarry', 
         prev = it;
       }
       ok(!bad && !fell && !rep, `${m.id} level ${t}: 1500 random problems follow the rule and solve (bad ${bad}, fallback ${fell}, repeats ${rep})`);
-      ok(seen.size >= 30, `${m.id} level ${t}: at least 30 different problems (${seen.size})`);
+      ok(seen.size === CM.G2_POOL_SIZE && CM.G2_POOL_SIZE >= 30, `${m.id} level ${t}: draws from all ${CM.G2_POOL_SIZE} problems of its fixed set (${seen.size})`);
     });
   });
   const st = CM.store.state, m = CM.mission('g2-add-column'), prog = CM.store.m(m.id);
