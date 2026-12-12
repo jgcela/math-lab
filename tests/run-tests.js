@@ -5,7 +5,7 @@ const root = path.join(__dirname, '..');
 const ctx = { window: {}, console };
 ctx.global = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['data/standards.js', 'data/scope.js', 'data/curriculum.js', 'js/core.js', 'js/speech.js', 'js/stage.js', 'js/kid.js', 'js/types/shared.js', 'js/types/fractions.js', 'js/types/arith.js', 'js/types/grade2.js', 'js/types/tenframe.js', 'js/types/visual.js', 'js/types/garden.js', 'js/types/balance.js', 'js/parents.js'])
+for (const f of ['data/standards.js', 'data/scope.js', 'data/curriculum.js', 'audio/manifest.js', 'js/core.js', 'js/speech.js', 'js/stage.js', 'js/kid.js', 'js/types/shared.js', 'js/types/fractions.js', 'js/types/arith.js', 'js/types/grade2.js', 'js/types/tenframe.js', 'js/types/visual.js', 'js/types/garden.js', 'js/types/balance.js', 'js/parents.js'])
   vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
 const CM = ctx.CM;
 CM.store.load(null);
@@ -49,6 +49,29 @@ CM.MISSIONS.forEach(m => m.items.forEach((item, k) => {
   [1, 2].forEach(lv => ok(typeof T.hint(r, lv) === 'string', `${m.id}#${k} hint ${lv}`));
 }));
 
+/* Grade 2 fixed sets: every problem has its own recorded bank, so nothing it says is stitched from pieces. */
+(() => {
+  if (!ctx.CM.VOICE) return;
+  CM.MISSIONS.filter(m => m.random).forEach(m => [1, 2, 3, 4].forEach(t => CM.g2Pool(m.type, t).forEach(it => ok(CM.VOICE.banks[CM.VOICE.problems[`${m.id}.${it.x}-${it.y}`]], `${m.id} ${it.x},${it.y} has recorded audio`))));
+})();
+
+/* Natural voice: sentences are cut at their numbers; numbers up to 999 come from clips 0\u201399 and the hundreds. */
+(() => {
+  const S = CM.Speech;
+  ok(JSON.stringify(S.sentences('Not yet. How many? Count again!')) === '["Not yet.","How many?","Count again!"]', 'speech: sentences split');
+  ok(JSON.stringify(S.numKeys(747)) === '["n:700","n:47"]' && JSON.stringify(S.numKeys(300)) === '["n:300"]' && JSON.stringify(S.numKeys(0)) === '["n:0"]', 'speech: numbers to clips');
+  ok(S.numKeys(1000) === null && S.numKeys(2.5) === null, 'speech: numbers the clips cannot say');
+  ok(JSON.stringify(S.pieces('You have 12 ones.')) === '["f:You have","n:12","f:ones."]', 'speech: pieces at numbers');
+  ok(JSON.stringify(S.pieces('47 plus 25 equals?')) === '["n:47","f:plus","n:25","f:equals?"]', 'speech: pieces around an equation');
+  ok(S.pieces('Count to 1200.') === null, 'speech: a number over 999 has no pieces');
+  const has = k => ['s:Not yet.', 'f:You have', 'n:12', 'f:ones.'].includes(k);
+  ok(JSON.stringify(S.plan('Not yet. You have 12 ones.', has)) === '["s:Not yet.","_","f:You have","n:12","f:ones."]', 'speech: plan mixes whole sentences and pieces');
+  ok(S.plan('Not yet. You have 13 ones.', has) === null, 'speech: one missing clip sends the whole message to the device voice');
+  const pick = S.pickVoice([{ name: 'Samantha', lang: 'en-US', localService: true }, { name: 'Ava (Premium)', lang: 'en-US', localService: true }, { name: 'Fred', lang: 'en-US' }]);
+  ok(pick.name === 'Ava (Premium)', 'speech: a premium voice beats the compact Samantha');
+  ok(S.pickVoice([{ name: 'Microsoft Zira', lang: 'en-US' }, { name: 'Microsoft Aria Online (Natural) - English (United States)', lang: 'en-US' }]).name.includes('Natural'), 'speech: Edge natural voices are preferred');
+})();
+
 /* 3. Specific math and misconception checks */
 const T = CM.TYPES;
 function run(type, item, setup) { const m = { id: 't', type, items: [] }; const r = { mission: m, item, attempts: 0, hint: 0 }; T[type].init(r); setup(r); return T[type].check(r); }
@@ -72,7 +95,7 @@ ok(run('addRegroup', { x: 47, y: 25 }, r => r.answer = '62').err === 'nocarry', 
         prev = it;
       }
       ok(!bad && !fell && !rep, `${m.id} level ${t}: 1500 random problems follow the rule and solve (bad ${bad}, fallback ${fell}, repeats ${rep})`);
-      ok(seen.size >= 30, `${m.id} level ${t}: at least 30 different problems (${seen.size})`);
+      ok(seen.size === CM.G2_POOL_SIZE && CM.G2_POOL_SIZE >= 30, `${m.id} level ${t}: draws from all ${CM.G2_POOL_SIZE} problems of its fixed set (${seen.size})`);
     });
   });
   const st = CM.store.state, m = CM.mission('g2-add-column'), prog = CM.store.m(m.id);

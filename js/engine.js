@@ -19,6 +19,7 @@
     clearTimeout(timer); timer = null;
     r = { mission, item, tier, stretch, prog, attempts: 0, hint: 0, solved: false, err: null, msg: null, tone: null, events: [], tick: Date.now(), speak: 'prompt' };
     CM.TYPES[mission.type].init(r);
+    if (CM.Speech.active(mission)) CM.Speech.natural.preload(missionId, item);
     CM.store.state.lastMission = missionId;
     CM.store.save();
     render();

@@ -12,14 +12,33 @@ data/scope.js         Generated. The Scope & Sequence table (I/D/M by grade, PK�
 data/curriculum.js    Grades, the grade 8 mapping, missions, challenges, Math Lab tools.
 js/core.js            Curriculum index, learning-path builder, progress store, mastery rules, recommendations.
 js/stage.js           Full-screen mission stage: themed scenery and the owl guide (original SVG art).
-js/speech.js          Read-aloud for K–2 missions (browser voice, Web Speech API). Pure text helpers are tested under Node.
+js/speech.js          Read-aloud: natural voice from recorded clips (audio/), browser voice (Web Speech API) as fallback.
+audio/                Generated. Natural-voice clips in banks (common + one per mission) and manifest.js.
 js/types/*.js         One file per mission type (grade2.js: blocks and column addition and subtraction). Each exports init, view, handle, check, hint, show, explain.
 js/engine.js          Runs any mission type: challenge → check → hints → worked solution → explanation → mastery.
 js/lab.js             Math Lab tools.
 js/challenges.js      Challenges.
 js/app.js             Routing and screens (dashboard, path, lab, challenges, parents and teachers).
 tools/                Python scripts that rebuild the data files from the PDF.
+tools/voice/           Lists every sentence the app reads and records it with a local neural voice.
 tests/run-tests.js    Node tests (`node tests/run-tests.js`).
+```
+
+## Natural voice
+
+The read-aloud plays clips recorded ahead of time with **Kokoro-82M** (Apache-2.0, voice `af_heart`, American English), run locally with `kokoro-onnx`. The app never calls a speech service and holds no API keys.
+
+- Every sentence is recorded whole, numbers included. Grade 2 missions draw from a fixed set of 30 problems per level (the same on every device), and each problem has its own small bank, loaded when it opens. Numbers 0–99 and the hundreds are also recorded alone, so a message the banks miss can still be played from pieces cut at its numbers.
+- If any sentence of a message has no clips, the whole message is read by the device's built-in voice, which now prefers Natural/Premium/Enhanced voices. The browser console logs `[voice] no clips for: …` for those.
+- To compare, add `?voice=device` to the address, or open `#voice-device` once (remembered in this browser; `#voice-natural` switches back).
+
+After changing any text a child hears, record the new clips (only new sentences are recorded; the rest come from a cache):
+
+```
+node tools/voice/collect.js > /tmp/voice-texts.json
+pip install kokoro-onnx soundfile   # plus ffmpeg
+# model files: https://github.com/thewh1teagle/kokoro-onnx/releases (model-files-v1.0)
+python3 tools/voice/synth.py /tmp/voice-texts.json --model kokoro-v1.0.onnx --voices voices-v1.0.bin
 ```
 
 ## Rebuilding the standards data
