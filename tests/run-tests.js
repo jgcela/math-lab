@@ -52,7 +52,7 @@ CM.MISSIONS.forEach(m => m.items.forEach((item, k) => {
 /* Grade 2 fixed sets: every problem has its own recorded bank, so nothing it says is stitched from pieces. */
 (() => {
   if (!ctx.CM.VOICE) return;
-  CM.MISSIONS.filter(m => m.random).forEach(m => [1, 2, 3, 4].forEach(t => CM.g2Pool(m.type, t).forEach(it => ok(CM.VOICE.banks[`${m.id}.${it.x}-${it.y}`], `${m.id} ${it.x},${it.y} has recorded audio`))));
+  CM.MISSIONS.filter(m => m.random).forEach(m => [1, 2, 3, 4].forEach(t => CM.g2Pool(m.type, t).forEach(it => ok(CM.VOICE.banks[CM.VOICE.problems[`${m.id}.${it.x}-${it.y}`]], `${m.id} ${it.x},${it.y} has recorded audio`))));
 })();
 
 /* Natural voice: sentences are cut at their numbers; numbers up to 999 come from clips 0\u201399 and the hundreds. */

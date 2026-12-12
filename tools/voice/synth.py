@@ -29,17 +29,23 @@ banks = {'common': ['n:' + n for n in NUMBERS] + ['s:' + x for x in d['common'][
 for mid, b in d['missions'].items():
     keys = ['s:' + x for x in b['sentences']] + ['f:' + x for x in b['frags']]
     banks[mid] = [k for k in dict.fromkeys(keys) if k not in set(banks['common'])]
-# Grade 2 fixed problem sets: one small bank per problem ('<mission>.<x>-<y>'), loaded when that problem opens.
+# Grade 2 fixed problem sets: each problem's own sentences go in a small bank ('<mission>.p<n>'),
+# loaded when that problem opens; manifest.problems maps '<mission>.<x>-<y>' to it.
 # A sentence said on several problems of a mission goes to the mission's bank instead.
 from collections import Counter
+GROUP = 6
+problems = {}
 for mid, b in d['missions'].items():
     probs = b.get('problems') or {}
     if not probs: continue
     used = Counter(s for p in probs.values() for s in set(p['sentences']))
     shared = [k for k in ('s:' + s for s, c in used.items() if c > 1) if k not in set(banks['common'])]
     banks[mid] = banks[mid] + shared
-    for pk, p in probs.items():
-        banks[f'{mid}.{pk}'] = ['s:' + s for s in p['sentences'] if used[s] == 1]
+    # Problems are packed 6 to a file (a site may cap its file count); a problem still loads only its file.
+    for i, (pk, p) in enumerate(probs.items()):
+        name = f'{mid}.p{i // GROUP}'
+        banks.setdefault(name, []).extend('s:' + s for s in p['sentences'] if used[s] == 1)
+        problems[f'{mid}.{pk}'] = name
 for k in banks: banks[k] = list(dict.fromkeys(banks[k]))
 
 def spoken(key):
@@ -82,7 +88,7 @@ if not a.pack_only:
 missing = [key for key in allkeys if not os.path.exists(cache_path(key))]
 if missing: sys.exit(f'{len(missing)} clips not recorded yet, e.g. {missing[:3]}')
 os.makedirs(a.out, exist_ok=True)
-manifest = {'rate': RATE, 'path': 'audio/', 'voice': f'Kokoro-82M {a.voice}', 'banks': {}}
+manifest = {'rate': RATE, 'path': 'audio/', 'voice': f'Kokoro-82M {a.voice}', 'problems': problems, 'banks': {}}
 for name, keys in banks.items():
     if not keys: continue
     parts, clips, pos = [np.zeros(GAP, np.float32)], {}, GAP

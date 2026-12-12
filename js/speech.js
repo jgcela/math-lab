@@ -131,11 +131,11 @@
     return banks[name];
   }
   /* Starts loading the banks a problem will use, so the first sentence plays without a wait.
-   * Grade 2 problems come from fixed sets; each has a bank '<mission>.<x>-<y>' with its own sentences. */
+   * Grade 2 problems come from fixed sets; CM.VOICE.problems names the bank with each problem's own sentences. */
   N.preload = function (missionId, item) {
     const m = N.manifest();
     current = missionId;
-    problem = m && item && item.x != null && m.banks[`${missionId}.${item.x}-${item.y}`] ? `${missionId}.${item.x}-${item.y}` : null;
+    problem = (m && item && item.x != null && m.problems && m.problems[`${missionId}.${item.x}-${item.y}`]) || null;
     // Decoded audio is large: keep only the banks in use.
     Object.keys(banks).forEach(b => { if (b !== 'common' && b !== current && b !== problem) delete banks[b]; });
     if (!N.supported() || !context()) return;
