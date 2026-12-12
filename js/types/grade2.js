@@ -220,7 +220,7 @@
 
   /* ---------- column method ---------- */
   /* Digit boxes are typed right to left; each box moves the cursor to the next one (data-next). */
-  const digitBox = (r, i, p, label, next) => `<input class="g2-d" data-field="d${i}" id="g2d${i}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" value="${r['d' + i] || ''}" aria-label="${label}"${next ? ` data-next="${next}"` : ''}${r.solved ? ' disabled' : ''}>`;
+  const digitBox = (r, i, p, label, next) => `<input class="g2-d pv${i}" data-field="d${i}" id="g2d${i}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" value="${r['d' + i] || ''}" aria-label="${label}"${next ? ` data-next="${next}"` : ''}${r.solved ? ' disabled' : ''}>`;
   const readDigits = (r, p) => {
     const ds = Array.from({ length: p }, (_, i) => r['d' + i] || '');
     if (ds.every(d => d === '')) return NaN;
@@ -236,15 +236,15 @@
     view(r) {
       const { x, y } = r.item, p = T.colAdd.places(r), idx = [...Array(p).keys()].reverse();
       const a = V.digits(x, p), b = V.digits(y, p), dis = r.solved ? ' disabled' : '';
-      const carry = i => i === 0 ? '<span></span>' : `<input class="g2-c" data-field="c${i}" id="g2c${i}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" value="${r['c' + i] || ''}" aria-label="Carry into the ${V.NAMES[i]}" data-next="#g2d${i}"${dis}>`;
+      const carry = i => i === 0 ? '<span></span>' : `<input class="g2-c pv${i}" data-field="c${i}" id="g2c${i}" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="1" value="${r['c' + i] || ''}" aria-label="Carry into the ${V.NAMES[i]}" data-next="#g2d${i}"${dis}>`;
       const show = (d, i, n) => i < V.len(n) ? d[i] : '';
       return `<p class="prompt">Add in columns: ${x} + ${y}</p>
         <p class="sub">Start with the ones. If a column makes 10 or more, write the ones digit below and the little 1 at the top of the next column.</p>
         <div class="g2-col-op" style="--p:${p}">
-          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-h">${V.HEAD[i].slice(0, 1)}</span>`).join('')}
+          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-h pv${i}">${V.HEAD[i].slice(0, 1)}</span>`).join('')}
           <span class="g2-sign"></span>${idx.map(i => carry(i)).join('')}
-          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-n">${show(a, i, x)}</span>`).join('')}
-          <span class="g2-sign">+</span>${idx.map(i => `<span class="g2-n">${show(b, i, y)}</span>`).join('')}
+          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-n pv${i}">${show(a, i, x)}</span>`).join('')}
+          <span class="g2-sign">+</span>${idx.map(i => `<span class="g2-n pv${i}">${show(b, i, y)}</span>`).join('')}
           <span class="g2-line"></span>
           <span class="g2-sign"></span>${idx.map(i => digitBox(r, i, p, `Answer, ${V.NAMES[i]} digit`, i + 1 < p ? `#g2c${i + 1}` : '')).join('')}
         </div>
@@ -293,15 +293,15 @@
         const canBreak = i > 0 && r.reg[i] > 0 && !r.solved;
         const inner = changed ? `<s>${top[i]}</s><b>${r.reg[i]}</b>` : `${top[i]}`;
         return canBreak
-          ? `<button type="button" class="g2-n g2-top${changed ? ' changed' : ''}" data-act="regroup" data-i="${i}" aria-label="Regroup: take 1 from the ${V.NAMES[i]} and give 10 to the ${V.NAMES[i - 1]}. Now ${r.reg[i]}.">${inner}</button>`
-          : `<span class="g2-n g2-top${changed ? ' changed' : ''}">${inner}</span>`;
+          ? `<button type="button" class="g2-n g2-top pv${i}${changed ? ' changed' : ''}" data-act="regroup" data-i="${i}" aria-label="Regroup: take 1 from the ${V.NAMES[i]} and give 10 to the ${V.NAMES[i - 1]}. Now ${r.reg[i]}.">${inner}</button>`
+          : `<span class="g2-n g2-top pv${i}${changed ? ' changed' : ''}">${inner}</span>`;
       };
       return `<p class="prompt">Subtract in columns: ${x} − ${y}</p>
         <p class="sub">Start with the ones. If the top digit is too small, tap the digit to its left to regroup: it gives 10 to its neighbor.</p>
         <div class="g2-col-op" style="--p:${p}">
-          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-h">${V.HEAD[i].slice(0, 1)}</span>`).join('')}
+          <span class="g2-sign"></span>${idx.map(i => `<span class="g2-h pv${i}">${V.HEAD[i].slice(0, 1)}</span>`).join('')}
           <span class="g2-sign"></span>${idx.map(topCell).join('')}
-          <span class="g2-sign">−</span>${idx.map(i => `<span class="g2-n">${i < V.len(y) ? bot[i] : ''}</span>`).join('')}
+          <span class="g2-sign">−</span>${idx.map(i => `<span class="g2-n pv${i}">${i < V.len(y) ? bot[i] : ''}</span>`).join('')}
           <span class="g2-line"></span>
           <span class="g2-sign"></span>${idx.map(i => digitBox(r, i, resLen, `Answer, ${V.NAMES[i]} digit`, i + 1 < resLen ? `#g2d${i + 1}` : '')).join('')}
         </div>

@@ -191,6 +191,7 @@
           </div>
         </aside>
         <div class="st-actions"><span class="st-level">${level}</span>${act}</div>
+        ${r.solved && r.tone === 'good' && !reduced() && CM.Kid ? CM.Kid.confetti() : ''}
       </div>
       ${aboutHtml(m)}`;
     fitBoard();

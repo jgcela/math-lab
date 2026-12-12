@@ -9,6 +9,11 @@
   const S = () => CM.store.state;
 
   const view = $('#view');
+  // Calm mode: straight cards, no motion, softer page. Kept per browser, like the family store.
+  let calm = false;
+  try { calm = storage && storage.getItem('catholic-math-calm') === '1'; } catch (e) { }
+  const applyCalm = () => document.body.classList.toggle('calm', !!calm);
+  const CALM_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg>';
   let route = { name: 'home' }, highlight = null, confirmReset = false;
   let form = null, formErr = '', confirmDel = null; // profile form state: null | { mode: 'add' | 'edit', id, color }
 
@@ -68,6 +73,7 @@
       <a class="brand" href="#home">${logo}<span>Catholic Math</span></a>
       <nav aria-label="Main">${nav.map(([k, l]) => `<a href="#${k}"${cur === k ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
       ${kid ? `<label class="gpick"><span>Grade</span><select id="gradeSel" aria-label="${esc(kid.name)}'s grade">${CM.GRADES.map(x => `<option value="${x.id}"${x.id === g ? ' selected' : ''}>${x.label}</option>`).join('')}</select></label>
+      <button type="button" class="calm-btn" data-app="calm" aria-pressed="${calm}" title="Calm mode: no wobble, no motion">${CALM_ICO}<span>Calm</span></button>
       <a class="who-chip" href="#profiles" title="Switch learner">${avatar(kid, 'sm')}<span class="wc-name">${esc(kid.name)}</span><span class="wc-switch">Switch</span></a>` : `<a class="who-chip" href="#profiles"><span class="wc-name">Choose a learner</span></a>`}
     </div>`;
   }
@@ -96,6 +102,14 @@
       </span>
     </a>`;
   }
+  /* Daily goal: a small, fixed number of problems a day, shown as a ring that fills. */
+  const DAILY_GOAL = 10;
+  function dailyGoal(st) {
+    const start = new Date().setHours(0, 0, 0, 0);
+    const n = st.activity.filter(a => a.t >= start).length, k = Math.min(n, DAILY_GOAL);
+    return `<p class="kh-goal${n >= DAILY_GOAL ? ' done' : ''}"><span class="kg-ring" style="--pr:${k / DAILY_GOAL}" aria-hidden="true"><b>${k}</b></span><span>${n >= DAILY_GOAL ? `Goal reached today! <b>${n}</b> problems` : `Today: <b>${k} of ${DAILY_GOAL}</b> problems`}</span></p>`;
+  }
+
   function home() {
     const st = S(), g = st.profile.grade, G = CM.grade(g), stats = gradeStats(g), K = CM.Kid;
     const last = st.lastMission && CM.mission(st.lastMission);
@@ -107,11 +121,12 @@
     const nearest = gm.length ? null : CM.GRADES.map(x => x.id).filter(x => CM.MISSIONS.some(m => m.grade === x)).sort((a, b) => Math.abs(CM.GRADES.findIndex(x => x.id === a) - CM.GRADES.findIndex(x => x.id === g)) - Math.abs(CM.GRADES.findIndex(x => x.id === b) - CM.GRADES.findIndex(x => x.id === g)))[0];
     const done = gm.filter(m => (CM.store.peek(m.id) || {}).mastered).length;
     const top = cards[0] && CM.mission(cards[0].id);
-    return `<section class="kh-hero">
+    return `<section class="kh-hero"><span class="pop-deco" aria-hidden="true"><i>+</i><i>7</i><i>=</i><i>3</i><i>\u2212</i></span>
         <div class="kh-hi">
           <p class="kh-grade">${G.label}${G.proposed ? ' \u00b7 proposed pathway' : ''}</p>
           <h1>${greet}${st.profile.name ? `, <span>${esc(st.profile.name)}</span>` : ''}!</h1>
           <p class="kh-lead">${top ? 'Ready for today\u2019s math adventure?' : gm.length ? 'Every mission here is mastered. Try a challenge!' : `Missions for ${G.label} are on the way.`}</p>
+          ${dailyGoal(st)}
           ${top ? `<a class="kh-play" href="#mission-${top.id}"><span class="kh-play-i">${PLAY}</span><span>Play <b>${esc(top.title)}</b></span></a>` : ''}
         </div>
         <div class="kh-friends" aria-hidden="true">${K ? `<span class="kh-owl">${K.owl('happy')}</span><span class="kh-sheep">${K.art.sheep}</span><span class="kh-chick">${K.art.chick}</span>` : ''}</div>
@@ -132,14 +147,48 @@
       </section>`;
   }
 
+  /* Kid trail: the grade's missions as a winding road of big stickers. The full standards list sits below for grown-ups. */
+  const TRAIL_X = [0, 96, 0, -96], TRAIL_ROW = 190;
+  function trail(G) {
+    const ms = CM.MISSIONS.filter(m => m.grade === G.id);
+    if (!ms.length) return `<section class="trail trail-empty"><span class="te-owl" aria-hidden="true">${CM.Kid ? CM.Kid.owl('think') : ''}</span><p><b>Missions for ${esc(G.label)} are on the way.</b> Pick another grade above to play now.</p></section>`;
+    const next = ms.find(m => !(CM.store.peek(m.id) || {}).mastered && CM.status(m.id) !== 'locked') || ms.find(m => !(CM.store.peek(m.id) || {}).mastered);
+    const pts = ms.map((m, i) => [TRAIL_X[i % TRAIL_X.length], 60 + i * TRAIL_ROW]);
+    const endY = 60 + ms.length * TRAIL_ROW;
+    pts.push([TRAIL_X[ms.length % TRAIL_X.length] * .5, endY]);
+    const d = pts.map(([x, y], i) => i ? `C ${pts[i - 1][0]} ${pts[i - 1][1] + TRAIL_ROW * .55}, ${x} ${y - TRAIL_ROW * .55}, ${x} ${y}` : `M ${x} ${y}`).join(' ');
+    const done = ms.filter(m => (CM.store.peek(m.id) || {}).mastered).length;
+    const steps = ms.map((m, i) => {
+      const st = CM.status(m.id), p = CM.store.peek(m.id) || { streak: 0 };
+      const got = p.mastered ? CM.rules.masteryRun : Math.min(p.streak || 0, CM.rules.masteryRun);
+      const theme = (m.stage && m.stage.theme) || 'meadow', cur = next && next.id === m.id;
+      return `<li class="tr-step tr-${st} tr-${theme}${cur ? ' tr-cur' : ''}" style="--x:${TRAIL_X[i % TRAIL_X.length]}px;--y:${60 + i * TRAIL_ROW}px;--r:${(i % 2 ? 1 : -1) * 3}deg">
+        <a class="tr-node" href="#mission-${m.id}" aria-label="${esc(m.title)}, ${statusLabel[st]}${cur ? ', play next' : ''}">
+          ${cur ? '<span class="tr-go" aria-hidden="true">GO!</span>' : ''}
+          ${!p.mastered && got > 0 ? `<span class="tr-ring" style="--pr:${got / CM.rules.masteryRun}" aria-hidden="true"></span>` : ''}
+          <span class="tr-face" aria-hidden="true">${p.mastered ? '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" fill="currentColor"/></svg>' : i + 1}</span>
+        </a>
+        <span class="tr-label"><b>${esc(m.title)}</b><span class="tr-stars" aria-hidden="true">${Array.from({ length: CM.rules.masteryRun }, (_, k) => `<i class="${k < got ? 'on' : ''}"></i>`).join('')}</span></span>
+      </li>`;
+    }).join('');
+    return `<section class="trail" aria-labelledby="h-trail">
+      <div class="tr-head"><h2 id="h-trail">Your trail</h2><p class="tr-count"><b>${done}</b> of ${ms.length} mastered</p></div>
+      <div class="tr-map" style="height:${endY + 70}px">
+        <svg class="tr-road" width="600" height="${endY + 70}" viewBox="-300 0 600 ${endY + 70}" aria-hidden="true"><path d="${d}" class="tr-road-base"/><path d="${d}" class="tr-road-dash"/></svg>
+        <ol class="tr-list">${steps}</ol>
+        <span class="tr-end" style="--x:${TRAIL_X[ms.length % TRAIL_X.length] * .5}px;--y:${endY}px" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M20 10h24v10a12 12 0 0 1-24 0z" fill="#ffd23f" stroke="#1d1530" stroke-width="4" stroke-linejoin="round"/><path d="M20 14h-8a8 8 0 0 0 9 10M44 14h8a8 8 0 0 1-9 10" fill="none" stroke="#1d1530" stroke-width="4" stroke-linecap="round"/><path d="M32 32v10M22 54h20l-3-12H25z" fill="#ffd23f" stroke="#1d1530" stroke-width="4" stroke-linejoin="round"/></svg></span>
+      </div>
+    </section>`;
+  }
+
   function pathView() {
     const g = route.grade, G = CM.grade(g) || CM.grade('3');
     const tabs = `<div class="gtabs" role="tablist" aria-label="Grade">${CM.GRADES.map(x => `<a role="tab" href="#path-${x.id}" aria-selected="${x.id === G.id}">${x.short}</a>`).join('')}</div>`;
     const disp = CM.dispositions(G.id);
     const domains = CM.path(G.id);
     const stats = gradeStats(G.id);
-    let html = `<p class="eyebrow">My Learning Path</p><h1>${G.label}</h1>${tabs}
-      <p class="level">${stats.total} skills \u00b7 ${stats.withMissions} with missions \u00b7 ${stats.mastered} mastered</p>`;
+    let html = `<p class="eyebrow">My Learning Path</p><h1>${G.label}</h1>${tabs}${trail(G)}
+      <details class="grown"${highlight ? ' open' : ''}><summary><span class="gr-t">For grown-ups: every ${esc(G.label)} skill</span><span class="gr-s">${stats.total} skills \u00b7 ${stats.withMissions} with missions \u00b7 ${stats.mastered} mastered</span></summary>`;
     if (G.proposed) html += `<div class="note"><p><b>About 8th grade.</b> The 2018 document has no 8th Grade standards section. This path combines two sources:</p><ul><li><b>Official:</b> ${esc(CM.GRADE8.officialNote)}</li><li><b>Proposed:</b> ${esc(CM.GRADE8.proposedNote)}</li></ul></div>`;
     html += `<details class="disp"><summary>Catholic Dispositions for ${G.proposed ? 'this pathway (from Algebra I)' : G.label}</summary><ul>${disp.map(d => `<li>${esc(d)}</li>`).join('')}</ul><p class="muted">Quoted from the 2018 Math Standards${G.proposed ? ', Algebra I, page 30' : ''}.</p></details>`;
     domains.forEach(d => {
@@ -161,7 +210,7 @@
       });
       html += '</section>';
     });
-    html += `<p class="muted small">Source: Archdiocese of Denver Catholic Schools, 2018 Math Standards. Skill IDs follow the document's structure: grade, strand, section, objective number.</p>`;
+    html += `<p class="muted small">Source: Archdiocese of Denver Catholic Schools, 2018 Math Standards. Skill IDs follow the document's structure: grade, strand, section, objective number.</p></details>`;
     return html;
   }
 
@@ -250,6 +299,8 @@
     const g = route.name === 'mission' && CM.mission(route.id) ? CM.mission(route.id).grade : route.name === 'path' ? route.grade : S().profile.grade;
     document.body.dataset.band = band(g);
     document.body.dataset.route = route.name;
+    document.body.classList.toggle('pop', ['home', 'path', 'mission', 'lab', 'labtool', 'challenges', 'challenge', 'profiles'].includes(route.name));
+    applyCalm();
     document.body.classList.toggle('immersive', route.name === 'mission' && !!(CM.mission(route.id) || {}).stage);
     view.className = 'view v-' + route.name;
     if (route.name === 'home') view.innerHTML = home();
@@ -271,7 +322,8 @@
     const el = ev.target.closest('[data-app]');
     if (!el) return;
     const a = el.dataset.app, id = el.dataset.id;
-    if (a === 'pd-focus') CM.Parents.focus = id;
+    if (a === 'calm') { calm = !calm; try { storage && storage.setItem('catholic-math-calm', calm ? '1' : '0'); } catch (e) { } applyCalm(); el.setAttribute('aria-pressed', String(calm)); return; }
+        if (a === 'pd-focus') CM.Parents.focus = id;
     else if (a === 'reset') confirmReset = true;
     else if (a === 'reset-no') confirmReset = false;
     else if (a === 'reset-yes') { CM.store.resetChild(id); confirmReset = false; }
